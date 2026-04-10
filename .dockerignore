@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.git
+.pnpm-store
+.pnpm
+.cursor
+.vscode
+.idea
+*.log
+.env
+.env.*
+*.md
+Dockerfile
+.dockerignore

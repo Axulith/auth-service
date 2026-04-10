@@ -1,0 +1,209 @@
+// Data owned by auth-service. End-user authentication for product UIs is intended to be
+// delegated to Keycloak (OIDC): passwords, social IdP, MFA, and refresh sessions live there.
+// The models below still support first-party flows exposed via gRPC (local credential,
+// refreshable sessions bound to JWT jti, audit). When those RPCs are retired or narrowed,
+// remove or slim the overlapping models in a deliberate migration — do not duplicate
+// Keycloak’s IAM surface in Prisma long term.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AuthIdentityStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  LOCKED
+  DISABLED
+}
+
+enum AuthProviderType {
+  LOCAL
+  GOOGLE
+  GITHUB
+  APPLE
+  MICROSOFT
+  FACEBOOK
+  CUSTOM_OIDC
+}
+
+enum TokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+  MAGIC_LINK
+  MFA_CHALLENGE
+}
+
+enum SessionStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum UserRole {
+  MEMBER
+  ADMIN
+  MANAGER
+  SUPPORT
+}
+
+enum MfaType {
+  TOTP
+  EMAIL_OTP
+  SMS_OTP
+  BACKUP_CODE
+}
+
+enum AuthEventType {
+  SIGN_UP
+  SIGN_IN_SUCCESS
+  SIGN_IN_FAILED
+  SIGN_OUT
+  PASSWORD_CHANGED
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
+  EMAIL_VERIFIED
+  SESSION_REVOKED
+  MFA_ENABLED
+  MFA_DISABLED
+  MFA_CHALLENGE_PASSED
+  MFA_CHALLENGE_FAILED
+  OAUTH_LINKED
+  OAUTH_UNLINKED
+  ACCOUNT_LOCKED
+}
+
+model AuthIdentity {
+  id                String             @id @default(cuid())
+  userId            String             @unique
+  email             String?            @unique
+  emailVerified     Boolean            @default(false)
+  role              UserRole           @default(MEMBER)
+  status            AuthIdentityStatus @default(PENDING)
+  lastLoginAt       DateTime?
+  passwordChangedAt DateTime?
+  lockedUntil       DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  localCredential  LocalCredential?
+  providerAccounts ProviderAccount[]
+  sessions         Session[]
+  oneTimeTokens    OneTimeToken[]
+  mfaFactors       MfaFactor[]
+  authEvents       AuthEvent[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model LocalCredential {
+  id                 String   @id @default(cuid())
+  authIdentityId     String   @unique
+  passwordHash       String
+  passwordVersion    Int      @default(1)
+  mustChangePassword Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  authIdentity AuthIdentity @relation(fields: [authIdentityId], references: [id], onDelete: Cascade)
+}
+
+model ProviderAccount {
+  id                    String           @id @default(cuid())
+  authIdentityId        String
+  provider              AuthProviderType
+  providerUserId        String
+  providerEmail         String?
+  accessTokenEncrypted  String?
+  refreshTokenEncrypted String?
+  tokenExpiresAt        DateTime?
+  scope                 String?
+  linkedAt              DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  authIdentity AuthIdentity @relation(fields: [authIdentityId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([authIdentityId])
+  @@index([provider])
+}
+
+model Session {
+  id                    String        @id @default(cuid())
+  authIdentityId        String
+  refreshTokenHash      String        @unique
+  status                SessionStatus @default(ACTIVE)
+  frontendAppCategory   String?       @map("frontend_app_category")
+  deviceId              String?
+  userAgent             String?
+  ipAddress             String?
+  startedAt        DateTime      @default(now())
+  lastSeenAt       DateTime?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  revokeReason     String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  authIdentity AuthIdentity @relation(fields: [authIdentityId], references: [id], onDelete: Cascade)
+
+  @@index([authIdentityId])
+  @@index([status])
+  @@index([expiresAt])
+}
+
+model OneTimeToken {
+  id             String       @id @default(cuid())
+  authIdentityId String
+  purpose        TokenPurpose
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  metadata       Json?
+  createdAt      DateTime     @default(now())
+
+  authIdentity AuthIdentity @relation(fields: [authIdentityId], references: [id], onDelete: Cascade)
+
+  @@index([authIdentityId, purpose])
+  @@index([expiresAt])
+}
+
+model MfaFactor {
+  id              String    @id @default(cuid())
+  authIdentityId  String
+  type            MfaType
+  label           String?
+  secretEncrypted String?
+  isPrimary       Boolean   @default(false)
+  isEnabled       Boolean   @default(true)
+  lastUsedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  authIdentity AuthIdentity @relation(fields: [authIdentityId], references: [id], onDelete: Cascade)
+
+  @@index([authIdentityId])
+  @@index([type])
+}
+
+model AuthEvent {
+  id             String        @id @default(cuid())
+  authIdentityId String?
+  type           AuthEventType
+  ipAddress      String?
+  userAgent      String?
+  metadata       Json?
+  createdAt      DateTime      @default(now())
+
+  authIdentity AuthIdentity? @relation(fields: [authIdentityId], references: [id], onDelete: SetNull)
+
+  @@index([authIdentityId])
+  @@index([type])
+  @@index([createdAt])
+}

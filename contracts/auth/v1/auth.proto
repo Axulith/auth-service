@@ -1,0 +1,215 @@
+syntax = "proto3";
+
+package auth.v1;
+
+service AuthService {
+  // Health and Status
+  rpc GetAuthStatus(GetAuthStatusRequest) returns (GetAuthStatusResponse);
+  
+  // Token Validation (used by Gateway)
+  rpc ValidateAccessToken(ValidateAccessTokenRequest)
+      returns (ValidateAccessTokenResponse);
+
+  // Authentication Methods
+  rpc SignUpWithPassword(SignUpWithPasswordRequest)
+      returns (SignUpWithPasswordResponse);
+  rpc SignInWithPassword(SignInWithPasswordRequest)
+      returns (SignInWithPasswordResponse);
+  rpc SignInWithProvider(SignInWithProviderRequest)
+      returns (SignInWithProviderResponse);
+  
+  // Session Management
+  rpc RefreshSession(RefreshSessionRequest) returns (RefreshSessionResponse);
+  rpc SignOut(SignOutRequest) returns (SignOutResponse);
+  rpc SignOutAllSessions(SignOutAllSessionsRequest)
+      returns (SignOutAllSessionsResponse);
+
+  // Provider Account Management
+  rpc LinkProviderAccount(LinkProviderAccountRequest)
+      returns (LinkProviderAccountResponse);
+  rpc UnlinkProviderAccount(UnlinkProviderAccountRequest)
+      returns (UnlinkProviderAccountResponse);
+
+  // Identity Queries (for internal services)
+  rpc GetIdentityByUserId(GetIdentityByUserIdRequest)
+      returns (GetIdentityByUserIdResponse);
+  rpc GetIdentityByEmail(GetIdentityByEmailRequest)
+      returns (GetIdentityByEmailResponse);
+}
+
+message GetAuthStatusRequest {}
+
+message GetAuthStatusResponse {
+  string service = 1;
+  string version = 2;
+  string status = 3;
+}
+
+message ValidateAccessTokenRequest {
+  string access_token = 1;
+}
+
+message ValidateAccessTokenResponse {
+  bool valid = 1;
+  string subject = 2;
+}
+
+enum AuthProvider {
+  AUTH_PROVIDER_UNSPECIFIED = 0;
+  AUTH_PROVIDER_GOOGLE = 1;
+  AUTH_PROVIDER_GITHUB = 2;
+  AUTH_PROVIDER_APPLE = 3;
+  AUTH_PROVIDER_MICROSOFT = 4;
+  AUTH_PROVIDER_FACEBOOK = 5;
+  AUTH_PROVIDER_CUSTOM_OIDC = 6;
+}
+
+message AuthIdentityView {
+  string id = 1;
+  string user_id = 2;
+  string email = 3;
+  bool email_verified = 4;
+  string status = 5;
+  string locked_until = 6;
+  string last_login_at = 7;
+  string password_changed_at = 8;
+  string created_at = 9;
+  string updated_at = 10;
+}
+
+message SessionView {
+  string id = 1;
+  string status = 2;
+  string device_id = 3;
+  string user_agent = 4;
+  string ip_address = 5;
+  string started_at = 6;
+  string last_seen_at = 7;
+  string expires_at = 8;
+  string revoked_at = 9;
+  string revoke_reason = 10;
+}
+
+message SignUpWithPasswordRequest {
+  string user_id = 1;
+  string email = 2;
+  string password = 3;
+}
+
+message SignUpWithPasswordResponse {
+  bool success = 1;
+  string error = 2;
+  AuthIdentityView identity = 3;
+}
+
+message SignInWithPasswordRequest {
+  string email = 1;
+  string password = 2;
+  string device_id = 3;
+  string user_agent = 4;
+  string ip_address = 5;
+  /** Optional first-party client id (e.g. consumer_web); echoed as JWT claim `fac`. */
+  string frontend_app_category = 6;
+}
+
+message SignInWithPasswordResponse {
+  bool success = 1;
+  string error = 2;
+  string access_token = 3;
+  string refresh_token = 4;
+  AuthIdentityView identity = 5;
+  SessionView session = 6;
+}
+
+message RefreshSessionRequest {
+  string refresh_token = 1;
+  string user_agent = 2;
+  string ip_address = 3;
+}
+
+message RefreshSessionResponse {
+  bool success = 1;
+  string error = 2;
+  string access_token = 3;
+  string refresh_token = 4;
+  AuthIdentityView identity = 5;
+  SessionView session = 6;
+}
+
+message SignOutRequest {
+  string session_id = 1;
+  // Optional: current access JWT so the auth-service can drop it from the local token cache.
+  string access_token = 2;
+}
+
+message SignOutResponse {
+  bool success = 1;
+}
+
+message SignOutAllSessionsRequest {
+  string user_id = 1;
+  string access_token = 2;
+}
+
+message SignOutAllSessionsResponse {
+  bool success = 1;
+  uint32 revoked_count = 2;
+}
+
+message SignInWithProviderRequest {
+  AuthProvider provider = 1;
+  string provider_user_id = 2;
+  string provider_email = 3;
+  string user_agent = 4;
+  string ip_address = 5;
+}
+
+message SignInWithProviderResponse {
+  bool success = 1;
+  string error = 2;
+  string access_token = 3;
+  string refresh_token = 4;
+  AuthIdentityView identity = 5;
+  SessionView session = 6;
+}
+
+message LinkProviderAccountRequest {
+  string user_id = 1;
+  AuthProvider provider = 2;
+  string provider_user_id = 3;
+  string provider_email = 4;
+}
+
+message LinkProviderAccountResponse {
+  bool success = 1;
+  string error = 2;
+}
+
+message UnlinkProviderAccountRequest {
+  string user_id = 1;
+  AuthProvider provider = 2;
+  string provider_user_id = 3;
+}
+
+message UnlinkProviderAccountResponse {
+  bool success = 1;
+  string error = 2;
+}
+
+message GetIdentityByUserIdRequest {
+  string user_id = 1;
+}
+
+message GetIdentityByUserIdResponse {
+  bool found = 1;
+  AuthIdentityView identity = 2;
+}
+
+message GetIdentityByEmailRequest {
+  string email = 1;
+}
+
+message GetIdentityByEmailResponse {
+  bool found = 1;
+  AuthIdentityView identity = 2;
+}

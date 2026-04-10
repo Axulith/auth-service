@@ -1,0 +1,9 @@
+# Ignore generated code
+**/generated/**
+
+# Ignore common build directories
+node_modules
+dist
+build
+coverage
+.pnpm-store/

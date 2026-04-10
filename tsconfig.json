@@ -1,0 +1,39 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "resolvePackageJsonExports": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2022",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "paths": {
+      "src/*": ["src/*"],
+      "src/common/*": ["src/common/*"],
+      "src/common/services/*": ["src/common/services/*"],
+      "src/common/guards/*": ["src/common/guards/*"],
+      "src/common/exceptions/*": ["src/common/exceptions/*"],
+      "src/common/strategies/*": ["src/common/strategies/*"],
+      "src/common/interceptors/*": ["src/common/interceptors/*"],
+      "src/common/types/*": ["src/common/types/*"],
+      "src/config/*": ["src/config/*"],
+      "src/database/*": ["src/database/*"],
+      "src/grpc/*": ["src/grpc/*"],
+      "src/modules/*": ["src/modules/*"]
+    },
+    "incremental": true,
+    "skipLibCheck": true,
+    "strictNullChecks": true,
+    "forceConsistentCasingInFileNames": true,
+    "noImplicitAny": false,
+    "strictBindCallApply": false,
+    "noFallthroughCasesInSwitch": false
+  }
+}
